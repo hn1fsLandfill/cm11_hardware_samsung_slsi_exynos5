@@ -1,4 +1,4 @@
-# Copyright (C) 2008 The Android Open Source Project
+# Copyright (C) 2013 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,19 +19,37 @@ LOCAL_PATH := $(call my-dir)
 # hw/<OVERLAY_HARDWARE_MODULE_ID>.<ro.product.board>.so
 include $(CLEAR_VARS)
 
-LOCAL_MODULE_PATH := $(TARGET_OUT_VENDOR_SHARED_LIBRARIES)/hw
+LOCAL_MODULE_RELATIVE_PATH:= hw
+#LOCAL_MODULE_PATH := $(TARGET_OUT_VENDOR_SHARED_LIBRARIES)/hw
 LOCAL_SHARED_LIBRARIES := liblog libcutils libion libutils
 
-LOCAL_C_INCLUDES := hardware/samsung_slsi/exynos5/include
+ifneq ($(TARGET_SOC), exynos5420)
+LOCAL_CFLAGS := -DUSES_EXYNOS_COMMON_GRALLOC
+endif
+
+MALI_AFBC_GRALLOC := 1
+
+LOCAL_C_INCLUDES := \
+        $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include \
+	$(LOCAL_PATH)/../include \
+	$(TOP)/hardware/samsung_slsi/exynos/include \
+	$(TOP)/hardware/samsung_slsi/exynos5/include
 
 LOCAL_SRC_FILES := 	\
+	format_chooser.cpp \
 	gralloc.cpp 	\
 	framebuffer.cpp \
 	mapper.cpp
-	
-LOCAL_MODULE := gralloc.exynos5
-LOCAL_CFLAGS:= -DLOG_TAG=\"gralloc\"
-LOCAL_MODULE_TAGS := optional
-LOCAL_MODULE_OWNER := samsung_arm
+
+LOCAL_MODULE := gralloc.$(TARGET_BOARD_PLATFORM)
+LOCAL_CFLAGS += -DLOG_TAG=\"gralloc\" -Wno-missing-field-initializers -DMALI_AFBC_GRALLOC=$(MALI_AFBC_GRALLOC)
+
+ifeq ($(BOARD_USES_EXYNOS5_GRALLOC_RANGE_FLUSH), true)
+LOCAL_CFLAGS += -DGRALLOC_RANGE_FLUSH
+endif
+
+ifeq ($(BOARD_USES_EXYNOS5_CRC_BUFFER_ALLOC), true)
+LOCAL_CFLAGS += -DUSES_EXYNOS_CRC_BUFFER_ALLOC
+endif
 
 include $(BUILD_SHARED_LIBRARY)

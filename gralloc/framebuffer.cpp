@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2008 The Android Open Source Project
+ * Copyright (C) 2013 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,18 +42,23 @@
 #include "gralloc_priv.h"
 #include "gr.h"
 
+#include "format_chooser.h"
+
 /*****************************************************************************/
 
 // numbers of buffers for page flipping
 #define NUM_BUFFERS 2
+#define HWC_EXIST 0
 
-struct hwc_callback_entry 
+struct hwc_callback_entry
 {
     void (*callback)(void *, private_handle_t *);
     void *data;
 };
 
+#if HWC_EXIST
 typedef android::Vector<struct hwc_callback_entry> hwc_callback_queue_t;
+#endif
 
 struct fb_context_t {
     framebuffer_device_t  device;
@@ -78,7 +83,7 @@ static int fb_post(struct framebuffer_device_t* dev, buffer_handle_t buffer)
 
     private_handle_t const* hnd = reinterpret_cast<private_handle_t const*>(buffer);
     private_module_t* m = reinterpret_cast<private_module_t*>(dev->common.module);
-
+#if HWC_EXIST
     hwc_callback_queue_t *queue = reinterpret_cast<hwc_callback_queue_t *>(m->queue);
     pthread_mutex_lock(&m->queue_lock);
     if(queue->isEmpty())
@@ -90,7 +95,27 @@ static int fb_post(struct framebuffer_device_t* dev, buffer_handle_t buffer)
         pthread_mutex_unlock(&m->queue_lock);
         entry.callback(entry.data, hnd);
     }
+#else
+    // If we can't do the page_flip, just copy the buffer to the front
+    // FIXME: use copybit HAL instead of memcpy
+    void* fb_vaddr;
+    void* buffer_vaddr;
 
+    m->base.lock(&m->base, m->framebuffer,
+            GRALLOC_USAGE_SW_WRITE_RARELY,
+            0, 0, m->info.xres, m->info.yres,
+            &fb_vaddr);
+
+    m->base.lock(&m->base, buffer,
+            GRALLOC_USAGE_SW_READ_RARELY,
+            0, 0, m->info.xres, m->info.yres,
+            &buffer_vaddr);
+
+    memcpy(fb_vaddr, buffer_vaddr, m->finfo.line_length * m->info.yres);
+
+    m->base.unlock(&m->base, buffer);
+    m->base.unlock(&m->base, m->framebuffer);
+#endif
     return 0;
 }
 
@@ -105,52 +130,6 @@ static int fb_close(struct hw_device_t *dev)
     return 0;
 }
 
-static void get_screen_res(const char *fbname, int32_t *xres, int32_t *yres,
-                           int32_t *refresh)
-{
-    char *path;
-    int fd;
-    char buf[128];
-    int ret;
-    unsigned int _x, _y, _r;
-
-    asprintf(&path, "/sys/class/graphics/%s/modes", fbname);
-    if (!path)
-        goto err_asprintf;
-    fd = open(path, O_RDONLY);
-    if (fd < 0)
-        goto err_open;
-    ret = read(fd, buf, sizeof(buf));
-    if (ret <= 0)
-        goto err_read;
-    buf[sizeof(buf)-1] = '\0';
-
-    ret = sscanf(buf, "U:%ux%up-%u", &_x, &_y, &_r);
-    if (ret != 3)
-        goto err_sscanf;
-
-    ALOGI("Using %ux%u %uHz resolution for '%s' from modes list\n",
-          _x, _y, _r, fbname);
-
-    *xres = (int32_t)_x;
-    *yres = (int32_t)_y;
-    *refresh = (int32_t)_r;
-
-    close(fd);
-    free(path);
-    return;
-
-err_sscanf:
-err_read:
-    close(fd);
-err_open:
-    free(path);
-err_asprintf:
-    *xres = 2560;
-    *yres = 1600;
-    *refresh = 60;
-}
-
 int init_fb(struct private_module_t* module)
 {
     char const * const device_template[] = {
@@ -161,7 +140,6 @@ int init_fb(struct private_module_t* module)
 
     int fd = -1;
     int i = 0;
-    char name[64];
 
     fd = open("/dev/graphics/fb0", O_RDWR);
     if (fd < 0) {
@@ -172,22 +150,30 @@ int init_fb(struct private_module_t* module)
     struct fb_fix_screeninfo finfo;
     if (ioctl(fd, FBIOGET_FSCREENINFO, &finfo) == -1) {
         ALOGE("Fail to get FB Screen Info");
+        close(fd);
         return -errno;
     }
 
     struct fb_var_screeninfo info;
     if (ioctl(fd, FBIOGET_VSCREENINFO, &info) == -1) {
         ALOGE("First, Fail to get FB VScreen Info");
+        close(fd);
         return -errno;
     }
 
-    int32_t refreshRate;
-    get_screen_res("fb0", &module->xres, &module->yres, &refreshRate);
-    if (refreshRate == 0)
-        refreshRate = 60;  /* 60 Hz */
+    int refreshRate = 1000000000000000LLU /
+        (
+         uint64_t( info.upper_margin + info.lower_margin + info.yres )
+         * ( info.left_margin  + info.right_margin + info.xres )
+         * info.pixclock
+        );
 
-    float xdpi = (module->xres * 25.4f) / info.width;
-    float ydpi = (module->yres * 25.4f) / info.height;
+    if (refreshRate == 0)
+        refreshRate = 60*1000;  /* 60 Hz */
+
+    float xdpi = (info.xres * 25.4f) / info.width;
+    float ydpi = (info.yres * 25.4f) / info.height;
+    float fps  = refreshRate / 1000.0f;
 
     ALOGI("using (id=%s)\n"
           "xres         = %d px\n"
@@ -195,13 +181,33 @@ int init_fb(struct private_module_t* module)
           "width        = %d mm (%f dpi)\n"
           "height       = %d mm (%f dpi)\n"
           "refresh rate = %.2f Hz\n",
-          finfo.id, module->xres, module->yres, info.width,  xdpi, info.height,
-          ydpi, (float)refreshRate);
+          finfo.id, info.xres, info.yres, info.width,  xdpi, info.height, ydpi,
+          fps);
 
-    module->line_length = module->xres * 4;
+    module->xres = info.xres;
+    module->yres = info.yres;
+    module->line_length = info.xres;
     module->xdpi = xdpi;
     module->ydpi = ydpi;
-    module->fps = (float)refreshRate;
+    module->fps = fps;
+    module->info = info;
+    module->finfo = finfo;
+
+#if !HWC_EXIST
+    size_t fbSize = roundUpToPageSize(finfo.line_length * info.yres_virtual);
+    module->framebuffer = new private_handle_t(dup(fd), fbSize, 0);
+
+    void* vaddr = mmap(0, fbSize, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
+    if (vaddr == MAP_FAILED) {
+        ALOGE("Error mapping the framebuffer (%s)", strerror(errno));
+        close(fd);
+        return -errno;
+    }
+    module->framebuffer->base = (size_t)vaddr;
+    memset(vaddr, 0, fbSize);
+#endif
+
+    close(fd);
 
     return 0;
 }
@@ -253,7 +259,9 @@ int fb_device_open(hw_module_t const* module, const char* name,
     dev->post = fb_post;
     dev->setUpdateRect = 0;
     dev->compositionComplete = 0;
+#if HWC_EXIST
     m->queue = new hwc_callback_queue_t;
+#endif
     pthread_mutex_init(&m->queue_lock, NULL);
 
     int stride = m->line_length / (bits_per_pixel >> 3);
