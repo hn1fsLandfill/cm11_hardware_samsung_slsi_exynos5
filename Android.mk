@@ -21,7 +21,6 @@ ifeq ($(TARGET_SLSI_VARIANT),)
 exynos5_dirs := \
 	libion_exynos \
 	libexynosutils \
-	exynos_omx \
 	libcsc \
 	libgscaler \
 	librotator \
@@ -29,7 +28,7 @@ exynos5_dirs := \
 	libswconverter \
 	libv4l2 \
 	libhwjpeg \
-	libhwc \
+	libhwc_tiny \
 	libcamera2 \
 	mobicore \
 	libkeymaster \

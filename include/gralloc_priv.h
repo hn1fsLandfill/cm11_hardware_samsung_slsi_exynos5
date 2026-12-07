@@ -173,8 +173,9 @@ struct private_handle_t {
 
     static int validate(const native_handle* h) {
         const private_handle_t* hnd = (const private_handle_t*)h;
+
         if (!h || h->version != sizeof(native_handle) ||
-                hnd->numInts + hnd->numFds != sNumInts() + sNumFds ||
+                // hnd->numInts + hnd->numFds != sNumInts() + sNumFds ||
                 hnd->magic != sMagic)
         {
             ALOGE("invalid gralloc handle (at %p)", reinterpret_cast<void *>(const_cast<native_handle *>(h)));

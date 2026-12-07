@@ -24,12 +24,12 @@
 #define DECON_WIN_UPDATE_IDX MAX_DECON_WIN
 #define MAX_BUF_PLANE_CNT (3)
 typedef unsigned int u32;
-#if defined(USES_ARCH_ARM64) || defined(USES_DECON_64BIT_ADDRESS)
+//#if defined(USES_ARCH_ARM64) || defined(USES_DECON_64BIT_ADDRESS)
 /* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
 typedef uint64_t dma_addr_t;
-#else
-typedef uint32_t dma_addr_t;
-#endif
+//#else
+//typedef uint32_t dma_addr_t;
+//#endif
 /* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
 struct decon_win_rect {
   int x;
@@ -75,32 +75,25 @@ enum decon_pixel_format {
   DECON_PIXEL_FORMAT_ARGB_8888 = 0,
   DECON_PIXEL_FORMAT_ABGR_8888,
   DECON_PIXEL_FORMAT_RGBA_8888,
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
   DECON_PIXEL_FORMAT_BGRA_8888,
   DECON_PIXEL_FORMAT_XRGB_8888,
   DECON_PIXEL_FORMAT_XBGR_8888,
   DECON_PIXEL_FORMAT_RGBX_8888,
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
   DECON_PIXEL_FORMAT_BGRX_8888,
   DECON_PIXEL_FORMAT_RGBA_5551,
   DECON_PIXEL_FORMAT_RGB_565,
   DECON_PIXEL_FORMAT_NV16,
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
   DECON_PIXEL_FORMAT_NV61,
   DECON_PIXEL_FORMAT_YVU422_3P,
   DECON_PIXEL_FORMAT_NV12,
   DECON_PIXEL_FORMAT_NV21,
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
   DECON_PIXEL_FORMAT_NV12M,
   DECON_PIXEL_FORMAT_NV21M,
   DECON_PIXEL_FORMAT_YUV420,
   DECON_PIXEL_FORMAT_YVU420,
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
   DECON_PIXEL_FORMAT_YUV420M,
   DECON_PIXEL_FORMAT_YVU420M,
-  DECON_PIXEL_FORMAT_NV12N,
-  DECON_PIXEL_FORMAT_NV12N_10B,
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
+  DECON_PIXEL_FORMAT_NV21M_FULL,
   DECON_PIXEL_FORMAT_MAX,
 };
 enum decon_blending {
@@ -170,32 +163,26 @@ struct decon_frame {
 };
 struct decon_win_config {
   enum {
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
     DECON_WIN_STATE_DISABLED = 0,
     DECON_WIN_STATE_COLOR,
     DECON_WIN_STATE_BUFFER,
     DECON_WIN_STATE_UPDATE,
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
   } state;
   union {
     __u32 color;
     struct {
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
-      int fd_idma[3];
-      int fence_fd;
-      int plane_alpha;
-      enum decon_blending blending;
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
-      enum decon_idma_type idma_type;
-      enum decon_pixel_format format;
-      struct vpp_params vpp_parm;
-      struct decon_win_rect block_area;
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
-      struct decon_win_rect transparent_area;
-      struct decon_win_rect covered_opaque_area;
-      struct decon_frame src;
+      int				fd_idma[3];
+      int				fence_fd;
+      int				plane_alpha;
+      enum decon_blending		blending;
+      enum decon_idma_type		idma_type;
+      enum decon_pixel_format		format;
+      struct vpp_params		vpp_parm;
+      struct decon_win_rect		block_area;
+      struct decon_win_rect			 transparent_area;
+      struct decon_win_rect			opaque_area;
+      struct decon_frame		src;
     };
-/* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
   };
   struct decon_frame dst;
   bool protection;
