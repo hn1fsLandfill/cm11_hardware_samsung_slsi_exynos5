@@ -33,7 +33,8 @@ exynos5_dirs := \
 	mobicore \
 	libkeymaster \
 	gralloc \
-	libsecurepath
+	libsecurepath \
+	audiohal
 
 BOARD_USE_V4L2 := true
 BOARD_USE_V4L2_ION := true
