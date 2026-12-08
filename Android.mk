@@ -34,7 +34,9 @@ exynos5_dirs := \
 	libkeymaster \
 	gralloc \
 	libsecurepath \
-	audiohal
+	audiohal \
+	wifiloader \
+	macloader
 
 BOARD_USE_V4L2 := true
 BOARD_USE_V4L2_ION := true
