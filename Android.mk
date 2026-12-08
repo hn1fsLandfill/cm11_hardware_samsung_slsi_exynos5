@@ -36,7 +36,8 @@ exynos5_dirs := \
 	libsecurepath \
 	audiohal \
 	wifiloader \
-	macloader
+	macloader \
+	liblights
 
 BOARD_USE_V4L2 := true
 BOARD_USE_V4L2_ION := true
